@@ -1,0 +1,30 @@
+rules:
+  # Keep version-tagged Actions references, as the tutorial teaches them.
+  unpinned-uses:
+    disable: true
+  # The example workflows below are tutorial material. Students copy them as
+  # written, and several of them need to commit scraped data back to the
+  # repository, so they keep the credentials and permissions the tutorial
+  # explains. Changing them would change the lesson.
+  artipacked:
+    ignore:
+      - first-scraper.yaml
+      - second-scraper.yaml
+      - scraper-with-input.yaml
+      - scraper-with-matrix.yaml
+      - scrape-and-deploy.yaml
+      - reusable-ec2-job.yaml
+  excessive-permissions:
+    ignore:
+      - scraper-with-matrix.yaml
+      - scrape-and-deploy.yaml
+  template-injection:
+    ignore:
+      - scraper-with-input.yaml
+      - reusable-ec2-job.yaml
+  secrets-inherit:
+    ignore:
+      - ec2-custom-runner.yaml
+  adhoc-packages:
+    ignore:
+      - scrape-and-deploy.yaml

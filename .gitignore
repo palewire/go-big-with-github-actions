@@ -113,3 +113,8 @@ venv.bak/
 
 # pip and uv
 ./build/
+
+# ty and worktree files
+.ty/
+.env.worktree
+.claude/

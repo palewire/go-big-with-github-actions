@@ -1,4 +1,4 @@
-# AGENTS.MD
+# Agent Guide
 
 This repository is a tutorial + reference implementation for “Go big with GitHub Actions”.
 It contains:
@@ -96,7 +96,7 @@ See `skills/browser-screenshots/SKILL.md` for full documentation including optio
 
 ### Python (docs)
 
-- Python requirement: **3.12** (see `pyproject.toml`).
+- Python requirement: **3.13** (see `pyproject.toml`).
 - Dependency manager: **uv** (see `uv.lock`).
 - Docs stack: Sphinx + MyST.
 
@@ -107,40 +107,47 @@ See `skills/browser-screenshots/SKILL.md` for full documentation including optio
 
 ### Formatting / linting
 
-This repo uses `pre-commit` with:
+This repo uses `pre-commit`, Ruff, ty, actionlint, zizmor and detect-secrets
+(see `.pre-commit-config.yaml`). Run the checks through `make`, not by hand:
 
-- `ruff` + `ruff-format`
-- `mypy`
-- `blacken-docs` (formats Python snippets inside docs)
-- standard whitespace/yaml/json checks
+```sh
+make bootstrap  # Install locked dependencies and set up this checkout
+make check      # Fast, non-mutating lint, format, type and workflow checks
+make verify     # Everything CI runs: checks, tests and a strict docs build
+make hooks      # Run every pre-commit hook (may modify files)
+```
 
-## Common commands
+Use `make fix` or `make format` only when changes to source files are intended.
 
-Run these from the repository root unless stated otherwise.
+Tutorial protection rules:
 
-### Install (docs)
+- Never reword the tutorial text, change code samples students are meant to
+  type, or change the commands the docs teach just to satisfy a tool.
+- `scrape.ipynb` is excluded from Ruff. Do not reformat notebooks.
+- The example workflows under `.github/workflows/` are teaching material.
+  `zizmor.yml` ignores the findings that would change what they teach, with a
+  comment explaining why. Only `docs.yaml` is hardened.
+- `make verify` builds the docs with warnings treated as errors.
 
-- Install Python deps using uv:
-  - `uv sync`
+### Lint and type suppressions
 
-### Live docs server
+`make check` includes `make suppression-check`. It lists every `# noqa`,
+`# ty: ignore[...]` and `# type: ignore` comment in the Python files and
+compares the list with `scripts/suppression_baseline.json`. It fails when a
+suppression is new. Never add one just to make a check pass. If one is truly
+needed, name the rule and the reason, for example
+`# noqa: S603 - fixed argument list`, and get a reviewer to agree before running
+`uv run python scripts/check_suppression_inventory.py --write-baseline --allow-growth`.
 
-- Start live-reloading docs server (clears build output first):
-  - `make serve`
+### Worktrees and agent skills
 
-This runs the Sphinx autobuild server (typically http://localhost:8000).
+`make bootstrap` is safe to re-run. It links `.claude/skills` to
+`.github/skills` (code-review and work-safely). `make prune-worktrees` lists
+finished worktrees that are safe to remove. The `skills/browser-screenshots/`
+skill is separate and is used only for tutorial screenshots.
 
-### Build docs (one-off)
-
-- Build HTML docs:
-  - `uv run sphinx-build -M html ./docs ./_build/`
-
-### Lint/format (recommended via pre-commit)
-
-- Run all configured checks:
-  - `uv run pre-commit run --all-files`
-
-If you are making doc changes, ensure `check-yaml`, `ruff-format`, and `blacken-docs` pass.
+Ask a person before publishing, deploying, tagging or releasing anything.
+Pushes to `main` deploy the docs to S3 through `docs.yaml`.
 
 ### Observable dashboard (site)
 
@@ -195,6 +202,5 @@ These workflows are tutorial examples; treat them as reference code and be cauti
 
 ## Quick “sanity check” before opening a PR
 
-- `uv run pre-commit run --all-files`
-- `make serve` (ensure docs build locally)
+- `make verify` (checks, tests, and a strict docs build)
 - If you touched `site/`: `npm run build --prefix site`
