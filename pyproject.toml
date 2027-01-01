@@ -13,7 +13,6 @@ dependencies = [
     "bs4",
     "requests",
     "jupyterlab",
-    "warn-scraper",
     "sphinx",
     "sphinx-autobuild",
     "myst-parser",

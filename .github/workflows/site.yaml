@@ -1,0 +1,91 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    name: Dashboard and screenshot tool
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same Node.js version the deploy lesson tells students to use
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20.11"
+
+      - name: Install dependencies
+        run: npm ci --prefix site
+
+      - name: Add data
+        run: cp data/ia.csv site/src/data/
+
+      - name: Build
+        run: npm run build --prefix site
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/dist/
+
+      - name: Install the screenshot tool
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # A build can succeed while the page itself is broken, so load it in a browser
+      - name: Check the dashboard in a browser
+        run: |
+          npm run dev --prefix site -- --port 3000 --no-open &
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/ > /dev/null
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch();
+            const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+            const errors = [];
+            page.on("pageerror", (e) => errors.push(e.message));
+            await page.goto("http://127.0.0.1:3000/");
+            const rows = page.locator("table tbody tr");
+            await rows.first().waitFor();
+            const before = await rows.count();
+            await page.screenshot({ path: "dashboard.png" });
+            await page.locator("input[type=search]").fill("zzzzzzzz");
+            await page.waitForFunction((n) => document.querySelectorAll("table tbody tr").length < n, before);
+            const broken = await page.locator(".observablehq--error").count();
+            await browser.close();
+            console.log({ before, broken, errors });
+            if (broken || errors.length) process.exit(1);
+          })();
+          JS
+
+      - name: Mark up the screenshot
+        run: |
+          node skills/browser-screenshots/scripts/capture.cjs --url http://127.0.0.1:3000/ --output "$RUNNER_TEMP/shot.png"
+          node skills/browser-screenshots/scripts/add-highlights.cjs --input "$RUNNER_TEMP/shot.png" --output "$RUNNER_TEMP/marked.png" --boxes "10,10,100,50"
+          test -s "$RUNNER_TEMP/marked.png"
+
+      - name: Upload screenshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot
+          path: dashboard.png
+
+      - name: Clear the cache
+        run: npm run clean --prefix site
