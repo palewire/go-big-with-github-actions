@@ -9,10 +9,10 @@
     "observable": "observable"
   },
   "dependencies": {
-    "@observablehq/framework": "^1.13.2"
+    "@observablehq/framework": "^1.13.4"
   },
   "devDependencies": {
-    "rimraf": "^5.0.5"
+    "rimraf": "^6.1.7"
   },
   "engines": {
     "node": ">=18"

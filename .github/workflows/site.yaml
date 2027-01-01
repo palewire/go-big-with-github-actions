@@ -1,0 +1,79 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    name: Build dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same Node.js version the deploy lesson tells students to use
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20.11"
+
+      - name: Install dependencies
+        run: npm ci --prefix site
+
+      - name: Add data
+        run: cp data/ia.csv site/src/data/
+
+      - name: Build
+        run: npm run build --prefix site
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/dist/
+
+      - name: Start the preview server
+        run: |
+          npm run dev --prefix site -- --port 3000 --no-open &
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/ > /dev/null
+
+      - name: Clear the cache
+        run: npm run clean --prefix site
+
+  screenshots:
+    name: Screenshot tool
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Take and mark up a screenshot
+        run: |
+          node skills/browser-screenshots/scripts/capture.cjs --url "data:text/html,<h1>Test</h1>" --output "$RUNNER_TEMP/shot.png"
+          node skills/browser-screenshots/scripts/add-highlights.cjs --input "$RUNNER_TEMP/shot.png" --output "$RUNNER_TEMP/marked.png" --boxes "10,10,100,50"
+          test -s "$RUNNER_TEMP/marked.png"
